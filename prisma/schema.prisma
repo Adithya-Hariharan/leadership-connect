@@ -1,0 +1,367 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─── Users & auth ────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  EMPLOYER
+  CANDIDATE
+}
+
+model User {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  email        String    @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean   @default(true)
+  consentAt    DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  candidate      CandidateProfile?
+  employer       EmployerProfile?
+  resetTokens    PasswordResetToken[]
+  auditLogs      AuditLog[]
+  questionnaires Questionnaire[]
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Every email is recorded here; in production it is also delivered via Resend.
+model EmailOutbox {
+  id        String    @id @default(cuid())
+  to        String
+  subject   String
+  html      String
+  text      String
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+  error     String?
+}
+
+// ─── Master data (admin managed) ─────────────────────────────
+
+model Industry {
+  id        String  @id @default(cuid())
+  name      String  @unique
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  candidates  CandidateProfile[]
+  employers   EmployerProfile[]
+  jobs        Job[]
+  experiences Experience[]
+}
+
+model JobFunction {
+  id        String  @id @default(cuid())
+  name      String  @unique
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  candidates CandidateProfile[]
+  jobs       Job[]
+}
+
+model Department {
+  id        String  @id @default(cuid())
+  name      String  @unique
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  candidates CandidateProfile[]
+  jobs       Job[]
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+// ─── Employers ───────────────────────────────────────────────
+
+enum EmployerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum CompanySize {
+  STARTUP
+  SMALL
+  MID
+  LARGE
+  ENTERPRISE
+}
+
+model EmployerProfile {
+  id                 String         @id @default(cuid())
+  userId             String         @unique
+  companyName        String
+  contactName        String
+  contactPhone       String
+  website            String?
+  gstOrCin           String
+  industryId         String?
+  companySize        CompanySize?
+  status             EmployerStatus @default(PENDING)
+  statusNote         String?
+  approvedAt         DateTime?
+  monthlyInviteLimit Int            @default(50)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  industry Industry? @relation(fields: [industryId], references: [id])
+  jobs     Job[]
+  invites  Invite[]
+}
+
+// ─── Candidates ──────────────────────────────────────────────
+
+enum Visibility {
+  ACTIVE // actively looking
+  OPEN // open to offers
+  HIDDEN // not searchable
+}
+
+enum RevenueBand {
+  UNDER_10_CR
+  CR_10_50
+  CR_50_100
+  CR_100_500
+  CR_500_1000
+  ABOVE_1000_CR
+}
+
+model CandidateProfile {
+  id                    String       @id @default(cuid())
+  userId                String       @unique
+  fullName              String
+  phone                 String?
+  dateOfBirth           DateTime?
+  headline              String?
+  summary               String?
+  currentLocation       String?
+  preferredLocations    String[]
+  languages             String[]
+  totalExperienceMonths Int?
+  currentCtcLakhs       Decimal?     @db.Decimal(10, 2)
+  expectedCtcLakhs      Decimal?     @db.Decimal(10, 2)
+  noticePeriodDays      Int?
+  teamDirect            Int?
+  teamIndirect          Int?
+  revenueBand           RevenueBand?
+  spanOfControl         String?
+  industryId            String?
+  functionId            String?
+  departmentId          String?
+  resumePath            String?
+  resumeFileName        String?
+  resumeUploadedAt      DateTime?
+  visibility            Visibility   @default(OPEN)
+  blockedCompanies      String[]
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  industry     Industry?     @relation(fields: [industryId], references: [id])
+  function     JobFunction?  @relation(fields: [functionId], references: [id])
+  department   Department?   @relation(fields: [departmentId], references: [id])
+  educations   Education[]
+  experiences  Experience[]
+  applications Application[]
+  invites      Invite[]
+}
+
+model Education {
+  id             String           @id @default(cuid())
+  candidateId    String
+  qualification  String
+  specialization String?
+  university     String
+  passingYear    Int
+  candidate      CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
+
+model Experience {
+  id                String           @id @default(cuid())
+  candidateId       String
+  company           String
+  designation       String
+  companyIndustryId String?
+  companySize       CompanySize?
+  startDate         DateTime
+  endDate           DateTime?
+  isCurrent         Boolean          @default(false)
+  candidate         CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  companyIndustry   Industry?        @relation(fields: [companyIndustryId], references: [id])
+}
+
+// ─── Jobs ────────────────────────────────────────────────────
+
+enum JobStatus {
+  DRAFT
+  ACTIVE
+  EXPIRED
+  CLOSED
+  DELETED
+}
+
+model Job {
+  id                 String       @id @default(cuid())
+  employerId         String
+  title              String
+  description        String
+  location           String
+  minExperienceYears Int?
+  maxExperienceYears Int?
+  ctcMinLakhs        Decimal?     @db.Decimal(10, 2)
+  ctcMaxLakhs        Decimal?     @db.Decimal(10, 2)
+  industryId         String?
+  functionId         String?
+  departmentId       String?
+  isConfidential     Boolean      @default(false)
+  questionnaireId    String?
+  status             JobStatus    @default(DRAFT)
+  publishedAt        DateTime?
+  expiresAt          DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  employer      EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  industry      Industry?       @relation(fields: [industryId], references: [id])
+  function      JobFunction?    @relation(fields: [functionId], references: [id])
+  department    Department?     @relation(fields: [departmentId], references: [id])
+  questionnaire Questionnaire?  @relation(fields: [questionnaireId], references: [id])
+  applications  Application[]
+  invites       Invite[]
+
+  @@index([status, expiresAt])
+}
+
+enum QuestionType {
+  TEXT
+  YES_NO
+  SINGLE_CHOICE
+}
+
+model Questionnaire {
+  id        String     @id @default(cuid())
+  ownerId   String
+  title     String
+  isGlobal  Boolean    @default(false) // admin-created, usable by every employer
+  createdAt DateTime   @default(now())
+  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  questions Question[]
+  jobs      Job[]
+}
+
+model Question {
+  id              String        @id @default(cuid())
+  questionnaireId String
+  text            String
+  type            QuestionType
+  options         String[]
+  required        Boolean       @default(true)
+  order           Int           @default(0)
+  questionnaire   Questionnaire @relation(fields: [questionnaireId], references: [id], onDelete: Cascade)
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SHORTLISTED
+  REJECTED
+  SELECTED
+  WITHDRAWN
+}
+
+model Application {
+  id              String            @id @default(cuid())
+  jobId           String
+  candidateId     String
+  status          ApplicationStatus @default(APPLIED)
+  answers         Json?
+  viaInviteId     String?
+  appliedAt       DateTime          @default(now())
+  statusUpdatedAt DateTime          @default(now())
+  viewedAt        DateTime?
+
+  job       Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, candidateId])
+}
+
+// ─── Invites (the CV unlock flow) ────────────────────────────
+
+enum InviteStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  REVOKED
+}
+
+model Invite {
+  id            String       @id @default(cuid())
+  employerId    String
+  candidateId   String
+  jobId         String?
+  message       String
+  status        InviteStatus @default(SENT)
+  declineReason String?
+  sentAt        DateTime     @default(now())
+  expiresAt     DateTime
+  respondedAt   DateTime?
+  revokedAt     DateTime?
+
+  employer  EmployerProfile  @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job       Job?             @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([employerId, candidateId, status])
+}
+
+enum AuditAction {
+  CV_UNLOCK_VIEW
+  RESUME_DOWNLOAD
+  USER_CREATED
+  USER_UPDATED
+  USER_DELETED
+  EMPLOYER_STATUS_CHANGED
+  JOB_ADMIN_CHANGE
+}
+
+model AuditLog {
+  id         String      @id @default(cuid())
+  actorId    String?
+  action     AuditAction
+  targetType String
+  targetId   String
+  meta       Json?
+  createdAt  DateTime    @default(now())
+  actor      User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([targetType, targetId])
+}

@@ -1,103 +1,85 @@
-import Image from "next/image";
+import Link from "next/link"
+import { EyeOff, KeyRound, ShieldCheck, Sparkles } from "lucide-react"
+import { auth } from "@/auth"
+import { homeFor } from "@/auth.config"
+import { Logo } from "@/components/logo"
+import { ThemeToggle } from "@/components/theme-toggle"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
-export default function Home() {
+const STEPS = [
+  { icon: EyeOff, title: "Anonymous first", body: "Employers see your experience, scale and impact, never your name, current employer or contact details." },
+  { icon: KeyRound, title: "You hold the key", body: "Your full CV unlocks only for employers whose invitation you accept, and you can revoke access any time." },
+  { icon: ShieldCheck, title: "Verified employers", body: "Every hiring company is checked against its GSTIN or CIN before it can search." },
+  { icon: Sparkles, title: "Built for leaders", body: "Profiles capture team size, revenue handled and span of control, not just job titles." },
+]
+
+export default async function Landing() {
+  const session = await auth()
+  const home = session?.user ? homeFor(session.user.role) : null
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="min-h-dvh">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 md:px-8">
+        <Logo />
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          {home ? (
+            <Link href={home} className={buttonVariants()}>Go to dashboard</Link>
+          ) : (
+            <>
+              <Link href="/login" className={buttonVariants({ variant: "ghost" })}>Sign in</Link>
+              <Link href="/signup" className={cn(buttonVariants(), "hidden sm:inline-flex")}>Get started</Link>
+            </>
+          )}
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+      </header>
+
+      <section className="relative overflow-hidden">
+        <div className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-96 max-w-3xl rounded-full bg-gold/20 blur-3xl" />
+        <div className="relative mx-auto max-w-4xl px-4 pt-16 pb-20 text-center md:pt-24">
+          <p className="mx-auto mb-5 inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+            <span className="size-1.5 rounded-full bg-gold" /> Confidential leadership hiring
+          </p>
+          <h1 className="text-4xl leading-tight font-semibold md:text-6xl">
+            Where senior leaders and serious employers{" "}
+            <span className="italic text-primary">meet on trust</span>
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl text-base text-muted-foreground md:text-lg">
+            Leadership Connect keeps your identity private until you choose to share it, so you can explore your next
+            role without your current employer ever knowing.
+          </p>
+          <div className="mt-9 flex flex-wrap justify-center gap-3">
+            <Link href="/signup/candidate" className={buttonVariants({ size: "lg", className: "h-11 px-6" })}>
+              I’m a candidate
+            </Link>
+            <Link href="/signup/employer" className={buttonVariants({ size: "lg", variant: "outline", className: "h-11 px-6" })}>
+              I’m hiring
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto grid max-w-6xl gap-4 px-4 pb-24 sm:grid-cols-2 md:px-8 lg:grid-cols-4">
+        {STEPS.map(({ icon: Icon, title, body }) => (
+          <div key={title} className="rounded-xl border bg-card p-6">
+            <span className="grid size-10 place-items-center rounded-lg bg-secondary text-primary">
+              <Icon className="size-5" />
+            </span>
+            <h2 className="mt-4 text-lg font-semibold">{title}</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{body}</p>
+          </div>
+        ))}
+      </section>
+
+      <footer className="border-t">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-muted-foreground md:px-8">
+          <span>© {new Date().getFullYear()} Leadership Connect</span>
+          <span className="flex gap-4">
+            <Link href="/terms" className="hover:text-foreground">Terms</Link>
+            <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+          </span>
+        </div>
       </footer>
     </div>
-  );
+  )
 }

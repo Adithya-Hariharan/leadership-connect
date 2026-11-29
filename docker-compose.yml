@@ -1,0 +1,19 @@
+# Local development database only. Production uses Supabase Postgres.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: leadership_connect_db
+    environment:
+      POSTGRES_USER: lc
+      POSTGRES_PASSWORD: lc_dev_password
+      POSTGRES_DB: leadership_connect
+    ports:
+      - "5433:5432"
+    volumes:
+      - lc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lc -d leadership_connect"]
+      interval: 5s
+      retries: 10
+volumes:
+  lc_pgdata:
